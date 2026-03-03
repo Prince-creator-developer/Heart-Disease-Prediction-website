@@ -1,0 +1,68 @@
+<%- include("partials/header.ejs") %>
+
+<div class="container mt-5">
+  <div class="row mb-4 align-items-center">
+    <div class="col-md-6">
+      <h2 class="display-5" style="color:#0056b3;"><i class="fas fa-user-medical mr-2"></i>Patient Registry</h2>
+      <p class="text-muted">Logged in as: <strong><%= adminEmail %></strong></p>
+    </div>
+    <div class="col-md-6 text-right">
+      <a href="/dashboard" class="btn btn-outline-primary btn-lg">Back to Dashboard</a>
+    </div>
+  </div>
+
+  <div class="card mb-4 border-0 shadow-sm">
+    <div class="card-body bg-light">
+      <form action="/view-users" method="GET" class="form-inline">
+        <input type="text" name="search" class="form-control mr-sm-2 col-md-8" 
+               placeholder="Search patients by email..." value="<%= searchQuery %>">
+        <button class="btn btn-primary" type="submit">Search</button>
+        <% if(searchQuery) { %>
+          <a href="/view-users" class="btn btn-link text-danger">Clear Search</a>
+        <% } %>
+      </form>
+    </div>
+  </div>
+
+  <div class="card shadow">
+    <div class="card-body p-0">
+      <table class="table table-hover table-striped mb-0">
+        <thead class="bg-dark text-white">
+          <tr>
+            <th>ID</th>
+            <th>Patient Identity (Email)</th>
+            <th>Account Type</th>
+            <th>Registration Date</th>
+            <th class="text-center">Medical Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (users.length > 0) { %>
+            <% users.forEach(user => { %>
+              <tr>
+                <td><%= user.id %></td>
+                <td><strong><%= user.email %></strong></td>
+                <td><span class="badge badge-primary px-3 py-2"><%= user.role.toUpperCase() %></span></td>
+                <td><%= new Date(user.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %></td>
+                <td class="text-center">
+                  <a href="/communication?chatWith=<%= user.email %>" class="btn btn-success btn-sm">
+                    <i class="fas fa-comment-dots mr-1"></i> Start Consultation
+                  </a>
+                </td>
+              </tr>
+            <% }); %>
+          <% } else { %>
+            <tr>
+              <td colspan="5" class="text-center py-5 text-muted">
+                <h4>No patients found.</h4>
+                <p>Try a different search term or check back later.</p>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<%- include("partials/footer.ejs") %>

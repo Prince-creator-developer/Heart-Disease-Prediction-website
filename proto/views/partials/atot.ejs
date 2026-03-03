@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio to Text Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .stop-btn {
+            background: linear-gradient(45deg, #ff4757, #ff3838);
+        }
+        
+        .clear-btn {
+            background: linear-gradient(45deg, #ffa502, #ff6348);
+        }
+        
+        .recording-btn {
+            background: linear-gradient(45deg, #2ecc71, #27ae60);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        select, input[type="range"] {
+            padding: 8px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        
+        input[type="range"] {
+            width: 100px;
+        }
+        
+        .voice-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        label {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        
+        .status.recording {
+            background: rgba(46, 204, 113, 0.3);
+            border: 2px solid #2ecc71;
+        }
+        
+        .status.processing {
+            background: rgba(255, 165, 2, 0.3);
+            border: 2px solid #ffa502;
+        }
+        
+        .status.error {
+            background: rgba(231, 76, 60, 0.3);
+            border: 2px solid #e74c3c;
+        }
+        
+        .microphone-icon {
+            font-size: 48px;
+            text-align: center;
+            margin: 20px 0;
+            opacity: 0.7;
+        }
+        
+        .microphone-icon.active {
+            opacity: 1;
+            animation: bounce 1s infinite alternate;
+        }
+        
+        @keyframes bounce {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+        
+        .file-upload {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .file-upload.dragover {
+            border-color: #2ecc71;
+            background: rgba(46, 204, 113, 0.1);
+        }
+        
+        input[type="file"] {
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        
+        .audio-player {
+            margin: 15px 0;
+            width: 100%;
+        }
+        
+        audio {
+            width: 100%;
+            border-radius: 8px;
+        }
+        
+        .transcript-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .confidence-indicator {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        .confidence-bar {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #2ecc71, #27ae60);
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Audio to Text</h1>
+        
+        <div class="microphone-icon" id="micIcon">🎤</div>
+        
+        <!-- File Upload Section -->
+        <div class="file-upload" id="fileUpload">
+            <h3>Upload Audio File</h3>
+            <input type="file" id="audioFile" accept="audio/*" />
+            <p>Or drag and drop an audio file here</p>
+            <div id="audioPlayer" class="audio-player" style="display: none;">
+                <audio controls id="audioElement"></audio>
+            </div>
+        </div>
+        
+        <!-- Recognition Settings -->
+        <div class="voice-controls">
+            <div class="control-group">
+                <label for="languageSelect">Language:</label>
+                <select id="languageSelect">
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="es-ES">Spanish (Spain)</option>
+                    <option value="fr-FR">French (France)</option>
+                    <option value="de-DE">German (Germany)</option>
+                    <option value="it-IT">Italian (Italy)</option>
+                    <option value="pt-BR">Portuguese (Brazil)</option>
+                    <option value="ja-JP">Japanese</option>
+                    <option value="ko-KR">Korean</option>
+                    <option value="zh-CN">Chinese (Simplified)</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="continuousMode" checked> Continuous Recognition
+                </label>
+            </div>
+            
+            <div class="control-group">
+                <label>
+                    <input type="checkbox" id="interimResults" checked> Show Interim Results
+                </label>
+            </div>
+            
+            <div class="control-group">
+                <label for="maxAlternatives">Max Alternatives: <span id="altValue">1</span></label>
+                <input type="range" id="maxAlternatives" min="1" max="5" value="1">
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="controls">
+            <button id="startBtn">🎤 Start Recording</button>
+            <button id="stopBtn" class="stop-btn">⏹️ Stop Recording</button>
+            <button id="clearBtn" class="clear-btn">🗑️ Clear Text</button>
+            <button id="transcribeFileBtn" style="background: linear-gradient(45deg, #9b59b6, #8e44ad);">📄 Transcribe File</button>
+        </div>
+        
+        <!-- Confidence Indicator -->
+        <div class="confidence-indicator" id="confidenceIndicator" style="display: none;">
+            <div>Confidence: <span id="confidenceText">0%</span></div>
+            <div class="confidence-bar">
+                <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+            </div>
+        </div>
+        
+        <!-- Transcript Output -->
+        <textarea id="transcript" placeholder="Your transcribed text will appear here..." readonly></textarea>
+        
+        <!-- Transcript Actions -->
+        <div class="transcript-actions">
+            <button id="copyBtn" style="background: linear-gradient(45deg, #3498db, #2980b9);">📋 Copy Text</button>
+            <button id="downloadBtn" style="background: linear-gradient(45deg, #1abc9c, #16a085);">💾 Download</button>
+            <button id="speakBtn" style="background: linear-gradient(45deg, #e67e22, #d35400);">🔊 Speak Text</button>
+        </div>
+        
+        <div id="status" class="status">Ready to record</div>
+    </div>
+
+    <script>
+        class AudioToText {
+            constructor() {
+                this.recognition = null;
+                this.isRecording = false;
+                this.finalTranscript = '';
+                this.interimTranscript = '';
+                
+                this.initElements();
+                this.initSpeechRecognition();
+                this.bindEvents();
+            }
+            
+            initElements() {
+                this.startBtn = document.getElementById('startBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.transcribeFileBtn = document.getElementById('transcribeFileBtn');
+                this.copyBtn = document.getElementById('copyBtn');
+                this.downloadBtn = document.getElementById('downloadBtn');
+                this.speakBtn = document.getElementById('speakBtn');
+                
+                this.transcript = document.getElementById('transcript');
+                this.status = document.getElementById('status');
+                this.micIcon = document.getElementById('micIcon');
+                
+                this.languageSelect = document.getElementById('languageSelect');
+                this.continuousMode = document.getElementById('continuousMode');
+                this.interimResults = document.getElementById('interimResults');
+                this.maxAlternatives = document.getElementById('maxAlternatives');
+                this.altValue = document.getElementById('altValue');
+                
+                this.audioFile = document.getElementById('audioFile');
+                this.fileUpload = document.getElementById('fileUpload');
+                this.audioPlayer = document.getElementById('audioPlayer');
+                this.audioElement = document.getElementById('audioElement');
+                
+                this.confidenceIndicator = document.getElementById('confidenceIndicator');
+                this.confidenceText = document.getElementById('confidenceText');
+                this.confidenceFill = document.getElementById('confidenceFill');
+            }
+            
+            initSpeechRecognition() {
+                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    this.recognition = new SpeechRecognition();
+                    
+                    this.recognition.continuous = true;
+                    this.recognition.interimResults = true;
+                    this.recognition.lang = 'en-US';
+                    this.recognition.maxAlternatives = 1;
+                    
+                    this.setupRecognitionEvents();
+                } else {
+                    this.updateStatus('Speech recognition not supported in this browser', 'error');
+                    this.startBtn.disabled = true;
+                }
+            }
+            
+            setupRecognitionEvents() {
+                this.recognition.onstart = () => {
+                    this.isRecording = true;
+                    this.updateStatus('Recording... Speak now', 'recording');
+                    this.micIcon.classList.add('active');
+                    this.startBtn.classList.add('recording-btn');
+                    this.startBtn.textContent = '🔴 Recording...';
+                    this.startBtn.disabled = true;
+                    this.stopBtn.disabled = false;
+                };
+                
+                this.recognition.onresult = (event) => {
+                    let interimTranscript = '';
+                    let finalTranscript = this.finalTranscript;
+                    
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const result = event.results[i];
+                        const transcript = result[0].transcript;
+                        
+                        if (result.isFinal) {
+                            finalTranscript += transcript + ' ';
+                            
+                            // Show confidence for final results
+                            if (result[0].confidence) {
+                                this.showConfidence(result[0].confidence);
+                            }
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+                    
+                    this.finalTranscript = finalTranscript;
+                    this.interimTranscript = interimTranscript;
+                    
+                    // Update textarea
+                    if (this.interimResults.checked) {
+                        this.transcript.value = finalTranscript + interimTranscript;
+                    } else {
+                        this.transcript.value = finalTranscript;
+                    }
+                    
+                    // Auto-scroll to bottom
+                    this.transcript.scrollTop = this.transcript.scrollHeight;
+                };
+                
+                this.recognition.onend = () => {
+                    this.isRecording = false;
+                    this.updateStatus('Recording stopped', 'finished');
+                    this.micIcon.classList.remove('active');
+                    this.startBtn.classList.remove('recording-btn');
+                    this.startBtn.textContent = '🎤 Start Recording';
+                    this.startBtn.disabled = false;
+                    this.stopBtn.disabled = true;
+                };
+                
+                this.recognition.onerror = (event) => {
+                    this.updateStatus(`Error: ${event.error}`, 'error');
+                    this.isRecording = false;
+                    this.micIcon.classList.remove('active');
+                    this.startBtn.classList.remove('recording-btn');
+                    this.startBtn.textContent = '🎤 Start Recording';
+                    this.startBtn.disabled = false;
+                };
+            }
+            
+            bindEvents() {
+                this.startBtn.addEventListener('click', () => this.startRecording());
+                this.stopBtn.addEventListener('click', () => this.stopRecording());
+                this.clearBtn.addEventListener('click', () => this.clearText());
+                this.transcribeFileBtn.addEventListener('click', () => this.transcribeFile());
+                
+                this.copyBtn.addEventListener('click', () => this.copyText());
+                this.downloadBtn.addEventListener('click', () => this.downloadText());
+                this.speakBtn.addEventListener('click', () => this.speakText());
+                
+                this.languageSelect.addEventListener('change', (e) => {
+                    if (this.recognition) {
+                        this.recognition.lang = e.target.value;
+                    }
+                });
+                
+                this.continuousMode.addEventListener('change', (e) => {
+                    if (this.recognition) {
+                        this.recognition.continuous = e.target.checked;
+                    }
+                });
+                
+                this.interimResults.addEventListener('change', (e) => {
+                    if (this.recognition) {
+                        this.recognition.interimResults = e.target.checked;
+                    }
+                });
+                
+                this.maxAlternatives.addEventListener('input', (e) => {
+                    this.altValue.textContent = e.target.value;
+                    if (this.recognition) {
+                        this.recognition.maxAlternatives = parseInt(e.target.value);
+                    }
+                });
+                
+                // File upload events
+                this.audioFile.addEventListener('change', (e) => this.handleFileSelect(e));
+                
+                // Drag and drop events
+                this.fileUpload.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.fileUpload.classList.add('dragover');
+                });
+                
+                this.fileUpload.addEventListener('dragleave', () => {
+                    this.fileUpload.classList.remove('dragover');
+                });
+                
+                this.fileUpload.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.fileUpload.classList.remove('dragover');
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        this.handleFile(files[0]);
+                    }
+                });
+            }
+            
+            startRecording() {
+                if (this.recognition && !this.isRecording) {
+                    this.recognition.start();
+                }
+            }
+            
+            stopRecording() {
+                if (this.recognition && this.isRecording) {
+                    this.recognition.stop();
+                }
+            }
+            
+            clearText() {
+                this.transcript.value = '';
+                this.finalTranscript = '';
+                this.interimTranscript = '';
+                this.hideConfidence();
+                this.updateStatus('Text cleared', 'info');
+            }
+            
+            handleFileSelect(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    this.handleFile(file);
+                }
+            }
+            
+            handleFile(file) {
+                if (file.type.startsWith('audio/')) {
+                    const url = URL.createObjectURL(file);
+                    this.audioElement.src = url;
+                    this.audioPlayer.style.display = 'block';
+                    this.updateStatus('Audio file loaded. Click "Transcribe File" to convert.', 'info');
+                } else {
+                    this.updateStatus('Please select a valid audio file', 'error');
+                }
+            }
+            
+            transcribeFile() {
+                // Note: Web Speech API doesn't support file transcription directly
+                // This would typically require a server-side solution
+                this.updateStatus('File transcription requires server-side processing. This is a demo limitation.', 'info');
+                
+                // Simulate transcription (in real app, you'd send to server)
+                setTimeout(() => {
+                    this.transcript.value += "\n[Simulated file transcription] This would be the transcribed text from your audio file.";
+                    this.updateStatus('File transcription completed (simulated)', 'finished');
+                }, 2000);
+            }
+            
+            copyText() {
+                if (this.transcript.value.trim()) {
+                    navigator.clipboard.writeText(this.transcript.value).then(() => {
+                        this.updateStatus('Text copied to clipboard!', 'success');
+                    }).catch(() => {
+                        // Fallback for older browsers
+                        this.transcript.select();
+                        document.execCommand('copy');
+                        this.updateStatus('Text copied to clipboard!', 'success');
+                    });
+                } else {
+                    this.updateStatus('No text to copy', 'error');
+                }
+            }
+            
+            downloadText() {
+                if (this.transcript.value.trim()) {
+                    const blob = new Blob([this.transcript.value], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `transcript-${new Date().toISOString().slice(0, 19)}.txt`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    this.updateStatus('Transcript downloaded!', 'success');
+                } else {
+                    this.updateStatus('No text to download', 'error');
+                }
+            }
+            
+            speakText() {
+                if (this.transcript.value.trim()) {
+                    const utterance = new SpeechSynthesisUtterance(this.transcript.value);
+                    speechSynthesis.speak(utterance);
+                    this.updateStatus('Speaking transcript...', 'info');
+                } else {
+                    this.updateStatus('No text to speak', 'error');
+                }
+            }
+            
+            showConfidence(confidence) {
+                const percentage = Math.round(confidence * 100);
+                this.confidenceText.textContent = `${percentage}%`;
+                this.confidenceFill.style.width = `${percentage}%`;
+                this.confidenceIndicator.style.display = 'block';
+            }
+            
+            hideConfidence() {
+                this.confidenceIndicator.style.display = 'none';
+            }
+            
+            updateStatus(message, type = 'info') {
+                this.status.textContent = message;
+                this.status.className = `status ${type}`;
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            window.sttInstance = new AudioToText();
+        });
+        
+        // Simple API for external use
+        function startRecording() {
+            if (window.sttInstance) {
+                window.sttInstance.startRecording();
+            }
+        }
+        
+        function stopRecording() {
+            if (window.sttInstance) {
+                window.sttInstance.stopRecording();
+            }
+        }
+        
+        // Make it globally available
+        window.startRecording = startRecording;
+        window.stopRecording = stopRecording;
+    </script>
+</body>
+</html>

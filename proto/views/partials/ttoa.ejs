@@ -1,0 +1,330 @@
+
+
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text to Speech Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .stop-btn {
+            background: linear-gradient(45deg, #ff4757, #ff3838);
+        }
+        
+        .pause-btn {
+            background: linear-gradient(45deg, #ffa502, #ff6348);
+        }
+        
+        select, input[type="range"] {
+            padding: 8px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+        }
+        
+        input[type="range"] {
+            width: 100px;
+        }
+        
+        .voice-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        label {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            margin-top: 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Text to Speech</h1>
+        
+        <textarea id="textInput" placeholder="Enter your text here to convert to speech...">Hello! This is a text to speech converter. You can customize the voice, speed, and pitch using the controls below.</textarea>
+        
+        <div class="voice-controls">
+            <div class="control-group">
+                <label for="voiceSelect">Voice:</label>
+                <select id="voiceSelect"></select>
+            </div>
+            
+            <div class="control-group">
+                <label for="rateRange">Speed: <span id="rateValue">1</span></label>
+                <input type="range" id="rateRange" min="0.5" max="2" step="0.1" value="1">
+            </div>
+            
+            <div class="control-group">
+                <label for="pitchRange">Pitch: <span id="pitchValue">1</span></label>
+                <input type="range" id="pitchRange" min="0" max="2" step="0.1" value="1">
+            </div>
+            
+            <div class="control-group">
+                <label for="volumeRange">Volume: <span id="volumeValue">1</span></label>
+                <input type="range" id="volumeRange" min="0" max="1" step="0.1" value="1">
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="speakBtn">🔊 Speak</button>
+            <button id="pauseBtn" class="pause-btn">⏸️ Pause</button>
+            <button id="resumeBtn" class="pause-btn">▶️ Resume</button>
+            <button id="stopBtn" class="stop-btn">⏹️ Stop</button>
+        </div>
+        
+        <div id="status" class="status">Ready to speak</div>
+    </div>
+
+    <script>
+        class TextToSpeech {
+            constructor() {
+                this.synth = window.speechSynthesis;
+                this.voices = [];
+                this.currentUtterance = null;
+                
+                this.initElements();
+                this.loadVoices();
+                this.bindEvents();
+                
+                // Load voices when they become available
+                if (this.synth.onvoiceschanged !== undefined) {
+                    this.synth.onvoiceschanged = () => this.loadVoices();
+                }
+            }
+            
+            initElements() {
+                this.textInput = document.getElementById('textInput');
+                this.voiceSelect = document.getElementById('voiceSelect');
+                this.rateRange = document.getElementById('rateRange');
+                this.pitchRange = document.getElementById('pitchRange');
+                this.volumeRange = document.getElementById('volumeRange');
+                this.speakBtn = document.getElementById('speakBtn');
+                this.pauseBtn = document.getElementById('pauseBtn');
+                this.resumeBtn = document.getElementById('resumeBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.status = document.getElementById('status');
+                this.rateValue = document.getElementById('rateValue');
+                this.pitchValue = document.getElementById('pitchValue');
+                this.volumeValue = document.getElementById('volumeValue');
+            }
+            
+            loadVoices() {
+                this.voices = this.synth.getVoices();
+                this.voiceSelect.innerHTML = '';
+                
+                this.voices.forEach((voice, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = `${voice.name} (${voice.lang})`;
+                    if (voice.default) option.selected = true;
+                    this.voiceSelect.appendChild(option);
+                });
+            }
+            
+            bindEvents() {
+                this.speakBtn.addEventListener('click', () => this.speak());
+                this.pauseBtn.addEventListener('click', () => this.pause());
+                this.resumeBtn.addEventListener('click', () => this.resume());
+                this.stopBtn.addEventListener('click', () => this.stop());
+                
+                this.rateRange.addEventListener('input', (e) => {
+                    this.rateValue.textContent = e.target.value;
+                });
+                
+                this.pitchRange.addEventListener('input', (e) => {
+                    this.pitchValue.textContent = e.target.value;
+                });
+                
+                this.volumeRange.addEventListener('input', (e) => {
+                    this.volumeValue.textContent = e.target.value;
+                });
+            }
+            
+            speak() {
+                const text = this.textInput.value.trim();
+                
+                if (!text) {
+                    this.updateStatus('Please enter some text to speak', 'error');
+                    return;
+                }
+                
+                // Stop any current speech
+                this.stop();
+                
+                this.currentUtterance = new SpeechSynthesisUtterance(text);
+                
+                // Set voice
+                if (this.voices.length > 0) {
+                    const selectedVoice = this.voices[this.voiceSelect.value];
+                    this.currentUtterance.voice = selectedVoice;
+                }
+                
+                // Set parameters
+                this.currentUtterance.rate = parseFloat(this.rateRange.value);
+                this.currentUtterance.pitch = parseFloat(this.pitchRange.value);
+                this.currentUtterance.volume = parseFloat(this.volumeRange.value);
+                
+                // Event listeners
+                this.currentUtterance.onstart = () => {
+                    this.updateStatus('Speaking...', 'speaking');
+                    this.speakBtn.disabled = true;
+                };
+                
+                this.currentUtterance.onend = () => {
+                    this.updateStatus('Finished speaking', 'finished');
+                    this.speakBtn.disabled = false;
+                };
+                
+                this.currentUtterance.onerror = (event) => {
+                    this.updateStatus(`Error: ${event.error}`, 'error');
+                    this.speakBtn.disabled = false;
+                };
+                
+                this.synth.speak(this.currentUtterance);
+            }
+            
+            pause() {
+                if (this.synth.speaking) {
+                    this.synth.pause();
+                    this.updateStatus('Paused', 'paused');
+                }
+            }
+            
+            resume() {
+                if (this.synth.paused) {
+                    this.synth.resume();
+                    this.updateStatus('Resumed speaking', 'speaking');
+                }
+            }
+            
+            stop() {
+                this.synth.cancel();
+                this.speakBtn.disabled = false;
+                this.updateStatus('Stopped', 'stopped');
+            }
+            
+            updateStatus(message, type = 'info') {
+                this.status.textContent = message;
+                this.status.className = `status ${type}`;
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new TextToSpeech();
+        });
+        
+        // Simple API for external use
+        function speakText(text, options = {}) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            
+            if (options.voice) utterance.voice = options.voice;
+            if (options.rate) utterance.rate = options.rate;
+            if (options.pitch) utterance.pitch = options.pitch;
+            if (options.volume) utterance.volume = options.volume;
+            
+            speechSynthesis.speak(utterance);
+            
+            return utterance;
+        }
+        
+        // Make it globally available
+        window.speakText = speakText;
+    </script>
+</body>
+</html>
+  
+

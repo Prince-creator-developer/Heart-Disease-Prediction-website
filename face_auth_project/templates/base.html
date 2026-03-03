@@ -1,0 +1,423 @@
+<!-- templates/base.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Auth</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        input[type="text"],
+        input[type="file"],
+        video {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        video {
+            padding: 0;
+            margin-bottom: 10px;
+            background: #000;
+        }
+        input[type="file"] {
+            padding: 8px;
+            cursor: pointer;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .message {
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            display: none;
+        }
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .message.show {
+            display: block;
+        }
+        .link-group {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .link-group a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .link-group a:hover {
+            text-decoration: underline;
+        }
+        .camera-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .camera-controls button {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    {% block content %}{% endblock %}
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+</body>
+</html>
+
+<!-- templates/login.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+    <h1>🔐 Face Login</h1>
+    <p class="subtitle">Authenticate using your face</p>
+    
+    <div id="message" class="message"></div>
+    
+    <div class="form-group">
+        <label>Capture or Upload Photo</label>
+        <video id="video" width="100%" height="300" style="display:none; background: #000;"></video>
+        <canvas id="canvas" width="100%" style="display:none;"></canvas>
+        <img id="preview" style="display:none; width:100%; border-radius: 5px;">
+    </div>
+    
+    <div class="camera-controls">
+        <button type="button" id="startCamera">📷 Start Camera</button>
+        <button type="button" id="stopCamera">⏹️ Stop Camera</button>
+        <button type="button" id="capturePhoto">📸 Capture</button>
+    </div>
+    
+    <div class="form-group">
+        <label for="fileInput">Or Upload Photo</label>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+    
+    <button type="button" id="loginBtn" disabled>Login</button>
+    
+    <div class="link-group">
+        <p>Don't have an account? <a href="/register">Register here</a></p>
+    </div>
+</div>
+
+<script>
+    let stream = null;
+    let capturedImage = null;
+    
+    document.getElementById('startCamera').onclick = async () => {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById('video').srcObject = stream;
+            document.getElementById('video').style.display = 'block';
+            document.getElementById('preview').style.display = 'none';
+        } catch (e) {
+            showMessage('Camera access denied', 'error');
+        }
+    };
+    
+    document.getElementById('stopCamera').onclick = () => {
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+            document.getElementById('video').style.display = 'none';
+        }
+    };
+    
+    document.getElementById('capturePhoto').onclick = () => {
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        capturedImage = canvas.toDataURL('image/jpeg');
+        
+        const preview = document.getElementById('preview');
+        preview.src = capturedImage;
+        preview.style.display = 'block';
+        video.style.display = 'none';
+        
+        document.getElementById('loginBtn').disabled = false;
+    };
+    
+    document.getElementById('fileInput').onchange = (e) => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            capturedImage = event.target.result;
+            const preview = document.getElementById('preview');
+            preview.src = capturedImage;
+            preview.style.display = 'block';
+            document.getElementById('video').style.display = 'none';
+            document.getElementById('loginBtn').disabled = false;
+        };
+        reader.readAsDataURL(file);
+    };
+    
+    document.getElementById('loginBtn').onclick = async () => {
+        if (!capturedImage) {
+            showMessage('Please capture or upload a photo', 'error');
+            return;
+        }
+        
+        const formData = new FormData();
+        const blob = await fetch(capturedImage).then(r => r.blob());
+        formData.append('file', blob, 'login.jpg');
+        
+        document.getElementById('loginBtn').disabled = true;
+        
+        try {
+            const response = await fetch('/login', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                showMessage(`Welcome ${data.username}!`, 'success');
+                setTimeout(() => window.location.href = '/dashboard', 1500);
+            } else {
+                showMessage(data.message, 'error');
+                document.getElementById('loginBtn').disabled = false;
+            }
+        } catch (e) {
+            showMessage('Error during login', 'error');
+            document.getElementById('loginBtn').disabled = false;
+        }
+    };
+    
+    function showMessage(text, type) {
+        const msg = document.getElementById('message');
+        msg.textContent = text;
+        msg.className = `message ${type} show`;
+        setTimeout(() => msg.classList.remove('show'), 4000);
+    }
+</script>
+{% endblock %}
+
+<!-- templates/register.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+    <h1>📝 Face Registration</h1>
+    <p class="subtitle">Register your face for authentication</p>
+    
+    <div id="message" class="message"></div>
+    
+    <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" placeholder="Enter your username">
+    </div>
+    
+    <div class="form-group">
+        <label>Capture or Upload Photo</label>
+        <video id="video" width="100%" height="300" style="display:none; background: #000;"></video>
+        <canvas id="canvas" width="100%" style="display:none;"></canvas>
+        <img id="preview" style="display:none; width:100%; border-radius: 5px;">
+    </div>
+    
+    <div class="camera-controls">
+        <button type="button" id="startCamera">📷 Start Camera</button>
+        <button type="button" id="stopCamera">⏹️ Stop Camera</button>
+        <button type="button" id="capturePhoto">📸 Capture</button>
+    </div>
+    
+    <div class="form-group">
+        <label for="fileInput">Or Upload Photo</label>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+    
+    <button type="button" id="registerBtn" disabled>Register</button>
+    
+    <div class="link-group">
+        <p>Already have an account? <a href="/login">Login here</a></p>
+    </div>
+</div>
+
+<script>
+    let stream = null;
+    let capturedImage = null;
+    
+    document.getElementById('startCamera').onclick = async () => {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            document.getElementById('video').srcObject = stream;
+            document.getElementById('video').style.display = 'block';
+            document.getElementById('preview').style.display = 'none';
+        } catch (e) {
+            showMessage('Camera access denied', 'error');
+        }
+    };
+    
+    document.getElementById('stopCamera').onclick = () => {
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+            document.getElementById('video').style.display = 'none';
+        }
+    };
+    
+    document.getElementById('capturePhoto').onclick = () => {
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        capturedImage = canvas.toDataURL('image/jpeg');
+        
+        const preview = document.getElementById('preview');
+        preview.src = capturedImage;
+        preview.style.display = 'block';
+        video.style.display = 'none';
+        
+        document.getElementById('registerBtn').disabled = false;
+    };
+    
+    document.getElementById('fileInput').onchange = (e) => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            capturedImage = event.target.result;
+            const preview = document.getElementById('preview');
+            preview.src = capturedImage;
+            preview.style.display = 'block';
+            document.getElementById('video').style.display = 'none';
+            document.getElementById('registerBtn').disabled = false;
+        };
+        reader.readAsDataURL(file);
+    };
+    
+    document.getElementById('registerBtn').onclick = async () => {
+        const username = document.getElementById('username').value.trim();
+        
+        if (!username) {
+            showMessage('Please enter username', 'error');
+            return;
+        }
+        
+        if (!capturedImage) {
+            showMessage('Please capture or upload a photo', 'error');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('username', username);
+        const blob = await fetch(capturedImage).then(r => r.blob());
+        formData.append('file', blob, 'register.jpg');
+        
+        document.getElementById('registerBtn').disabled = true;
+        
+        try {
+            const response = await fetch('/register', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                showMessage('Registration successful! Redirecting...', 'success');
+                setTimeout(() => window.location.href = '/login', 1500);
+            } else {
+                showMessage(data.message, 'error');
+                document.getElementById('registerBtn').disabled = false;
+            }
+        } catch (e) {
+            showMessage('Error during registration', 'error');
+            document.getElementById('registerBtn').disabled = false;
+        }
+    };
+    
+    function showMessage(text, type) {
+        const msg = document.getElementById('message');
+        msg.textContent = text;
+        msg.className = `message ${type} show`;
+        setTimeout(() => msg.classList.remove('show'), 4000);
+    }
+</script>
+{% endblock %}
+
+<!-- templates/dashboard.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="container">
+    <h1>🏠 Dashboard</h1>
+    <p class="subtitle">Welcome, {{ username }}!</p>
+    
+    <div style="background: #d4edda; padding: 20px; border-radius: 5px; margin-bottom: 20px;">
+        <p style="color: #155724;">✓ You are successfully logged in</p>
+    </div>
+    
+    <button onclick="logout()" style="background: #dc3545;">Logout</button>
+</div>
+
+<script>
+    async function logout() {
+        const response = await fetch('/logout', { method: 'POST' });
+        if (response.ok) {
+            window.location.href = '/login';
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Website with Gemini AI Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        /* Navigation */
+        nav {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        nav h1 {
+            font-size: 1.5rem;
+        }
+
+        /* Main Content */
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .hero {
+            text-align: center;
+            padding: 3rem 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+        }
+
+        .hero h2 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .hero p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        section {
+            margin: 2rem 0;
+            padding: 2rem;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        section h3 {
+            color: #667eea;
+            margin-bottom: 1rem;
+        }
+
+        section ul {
+            list-style: none;
+            margin-left: 0;
+        }
+
+        section li {
+            padding: 0.5rem 0;
+            padding-left: 2rem;
+            position: relative;
+        }
+
+        section li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        /* Chat Widget */
+        .chat-toggle-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transition: transform 0.3s, box-shadow 0.3s;
+            z-index: 999;
+        }
+
+        .chat-toggle-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .chat-widget {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 400px;
+            height: 600px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 40px rgba(0, 0, 0, 0.16);
+            display: flex;
+            flex-direction: column;
+            z-index: 999;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .chat-widget.hidden {
+            display: none;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h3 {
+            margin: 0;
+            font-size: 18px;
+            color: white;
+        }
+
+        .chat-close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chat-close-btn:hover {
+            opacity: 0.8;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f7f7f7;
+        }
+
+        .chat-message {
+            margin-bottom: 12px;
+            padding: 10px 14px;
+            border-radius: 12px;
+            max-width: 85%;
+            word-wrap: break-word;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .chat-message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 3px;
+        }
+
+        .chat-message.assistant {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 3px;
+        }
+
+        .chat-message.assistant-loading {
+            background: white;
+            color: #999;
+            font-style: italic;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 3px;
+        }
+
+        .chat-message.error {
+            background: #fee;
+            color: #c33;
+            border-left: 3px solid #c33;
+        }
+
+        .chat-input-area {
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            border-radius: 0 0 15px 15px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .chat-input:focus {
+            border-color: #667eea;
+        }
+
+        .chat-send-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .chat-send-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .chat-send-btn:active {
+            transform: translateY(0);
+        }
+
+        .chat-send-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        footer {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            padding: 2rem;
+            margin-top: 3rem;
+        }
+        #logo2{
+            top:10px;
+            left:0px;
+  border-radius: 50%;       
+    width: 50px;
+            
+    height: 50px;
+    background-color: #3586ff;  
+}
+
+        @media (max-width: 600px) {
+            .chat-widget {
+                width: calc(100% - 40px);
+                height: 500px;
+            }
+
+            .hero h2 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    
+   <!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.1/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.2/css/all.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/content.css">
+  <title>EJS Partials</title>
+</head>
+<header>
+  <nav class="navbar navbar-expand-custom navbar-mainbg">
+
+    <a class="navbar-brand navbar-logo" href="#"><img id="logo3" src="/images/head.png"/><h1 style="color:rgb(12, 34, 233)">BNM HealtCare</h1></a>
+    <button class="navbar-toggler" type="button" aria-controls="navbarSupportedContent" aria-expanded="false"
+      aria-label="Toggle navigation">
+      <i class="fas fa-bars text-white"></i>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto">
+        <div class="hori-selector">
+          <div class="left"></div>
+
+        </div>
+
+        <li class="nav-item" >
+          <a class="nav-link" href="/"><i class="far fa-copy" style="color:rgb(160, 18, 237)"></i>HOME</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="/about"><i class="far fa-clone" style="color:rgb(160, 18, 237)"></i>About</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="/contact"><i class="far fa-calendar-alt" style="color:rgb(160, 18, 237)"></i>Contact</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="/ai"><i class="far fa-calendar-alt" style="color:rgb(160, 18, 237)"></i>AI-Assist</a>
+        </li>
+
+      </ul>
+    </div>
+  </nav>
+</header>
+<main class="container">
+    
+
+    <!-- Main Content -->
+    <main>
+        <section class="hero">
+            <h2>Welcome to Our AI-Assist Portal</h2>
+            
+            <p style="font-size: 1.2rem; margin-top: 1rem; color: black;">AI-Assistant powers smarter, faster decisions in healthcare</p>
+            <p style="margin-top: 1rem; font-size: 1rem;color:black">💬 Look for the chat widget in the bottom right corner!</p>
+        </section>
+
+        <section>
+            <h3>About This AI-Assistant</h3>
+            <p>Designed to empower early diagnosis and personalized care, our assistant uses machine learning to predict heart disease risks, guide patients with clarity, and support doctors with instant insights. With secure facial recognition and adaptive dashboards, it brings smart, human-centric healthcare to life.</p>
+        </section>
+
+        <section>
+            <h3>Features</h3>
+            <ul>
+                <li>AI-powered chat assistant</li>
+                <li>Secure API communication</li>
+                <li>Conversation history</li>
+                <li>Real-time responses</li>
+                <li>Responsive design</li>
+            </ul>
+        </section>
+
+        <section>
+            <h3>How to Use</h3>
+            <ul>
+                <li>Click the chat button in the bottom right</li>
+                <li>Type your message</li>
+                <li>Get instant AI responses</li>
+                <li>Close the chat anytime</li>
+            </ul>
+        </section>
+
+        
+    </main>
+
+    <!-- Chat Widget -->
+    <button class="chat-toggle-btn" id="chat-toggle-btn">💬</button>
+    
+    <div id="chat-widget" class="chat-widget hidden">
+        <div class="chat-header">
+            <h3>🤖 BNM AI Assistant</h3>
+            <button id="chat-close-btn" class="chat-close-btn">&times;</button>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-area">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Ask me anything...">
+            <button id="chat-send-btn" class="chat-send-btn">Send</button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+<footer>
+  <p class="copyright" style="color:brown"><h1> Made with <em>PASSION</em> in BNMIT. </h1></p> <br><br><br><br><br><br><img  id="logo2" src="/images/bnm.jpg"  width="30" alt="BNMIT logo featuring the college emblem with bold blue and gold colors, set against a bright background, conveying a sense of pride and academic excellence. If present, text reads BNMIT." class="bnmit-logo">
+</p>
+
+</footer>
+
+    <script>
+        let chatHistory = [];
+        const BACKEND_URL = '/ai'; // Your backend API endpoint
+
+        // DOM Elements
+        const chatToggleBtn = document.getElementById('chat-toggle-btn');
+        const chatCloseBtn = document.getElementById('chat-close-btn');
+        const chatWidget = document.getElementById('chat-widget');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const chatSendBtn = document.getElementById('chat-send-btn');
+
+        // Initialize with welcome message
+        addMessage('Welcome! I\'m Gemini AI Assistant. How can I help you today?', 'assistant');
+
+        // Event Listeners
+        chatToggleBtn.addEventListener('click', () => {
+            chatWidget.classList.toggle('hidden');
+            if (!chatWidget.classList.contains('hidden')) {
+                chatInput.focus();
+            }
+        });
+
+        chatCloseBtn.addEventListener('click', () => {
+            chatWidget.classList.add('hidden');
+        });
+
+        chatSendBtn.addEventListener('click', handleSendMessage);
+
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                handleSendMessage();
+            }
+        });
+
+        // Functions
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${sender}`;
+            messageDiv.textContent = text;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function handleSendMessage() {
+            const message = chatInput.value.trim();
+
+            if (!message || chatSendBtn.disabled) return;
+
+            // Display user message
+            addMessage(message, 'user');
+            chatInput.value = '';
+
+            // Add to history
+            chatHistory.push({
+                role: 'user',
+                parts: [{ text: message }]
+            });
+
+            // Show loading indicator
+            chatSendBtn.disabled = true;
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'chat-message assistant-loading';
+            loadingDiv.textContent = 'Thinking...';
+            loadingDiv.id = 'loading-message';
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const response = await fetch(BACKEND_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        history: chatHistory
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to get response');
+                }
+
+                // Remove loading message
+                const loadingMsg = document.getElementById('loading-message');
+                if (loadingMsg) {
+                    chatMessages.removeChild(loadingMsg);
+                }
+
+                // Add AI response
+                const aiResponse = data.response;
+                addMessage(aiResponse, 'assistant');
+
+                // Add to history
+                chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: aiResponse }]
+                });
+
+            } catch (error) {
+                const loadingMsg = document.getElementById('loading-message');
+                if (loadingMsg) {
+                    chatMessages.removeChild(loadingMsg);
+                }
+                addMessage(`Error: ${error.message}`, 'error');
+                console.error('Chat error:', error);
+            } finally {
+                chatSendBtn.disabled = false;
+                chatInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>
